@@ -1,0 +1,382 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing role and contact metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "role", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted document granting administrator privileges to a Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "grantedAt"]
+    },
+    "ExperimentalNamespace": {
+      "title": "ExperimentalNamespace",
+      "description": "Registry of allowed suffixes inside the experimental TREVORA Name Network.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[a-z]{2,24}$"
+        },
+        "tld": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[a-z]{2,24}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 25
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "maxLabelLength": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "tld", "label", "description", "enabled", "maxLabelLength", "createdAt"]
+    },
+    "ExperimentalName": {
+      "title": "ExperimentalName",
+      "description": "Non-ICANN experimental name registered strictly inside TREVORA's own Firestore database.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "pattern": "^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$"
+        },
+        "tld": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[a-z]{2,24}$"
+        },
+        "fqdn": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerDisplay": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended", "reserved"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "recordCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "tld",
+        "fqdn",
+        "ownerId",
+        "ownerDisplay",
+        "status",
+        "description",
+        "recordCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ManagedPublicDomain": {
+      "title": "ManagedPublicDomain",
+      "description": "Public internet domain tracked by a user for DNS blueprint editing and live verification.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "fqdn": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "registrarNote": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["unverified", "verified", "partial", "mismatch"]
+        },
+        "lastCheckedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "nameservers": {
+          "type": "array"
+        },
+        "recordCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "fqdn",
+        "ownerId",
+        "registrarNote",
+        "verificationStatus",
+        "lastCheckedAt",
+        "nameservers",
+        "recordCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DnsRecord": {
+      "title": "DnsRecord",
+      "description": "Individual A, AAAA, CNAME, MX, or TXT record attached to a parent domain or experimental name.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["A", "AAAA", "CNAME", "MX", "TXT"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "ttl": {
+          "type": "number"
+        },
+        "priority": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "type", "name", "value", "ttl", "priority", "comment", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable operational audit entry viewable by administrators.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "actorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "actorLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "action": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["expName", "publicDomain", "record", "namespace", "user"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "actorId", "actorLabel", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and role flags isolated per user and admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Administrator privilege registry managed exclusively by admins."
+    },
+    "/namespaces/{namespaceId}": {
+      "schema": { "$ref": "#/entities/ExperimentalNamespace" },
+      "description": "Publicly readable list of allowed experimental suffixes in TREVORA Name Network."
+    },
+    "/expNames/{nameId}": {
+      "schema": { "$ref": "#/entities/ExperimentalName" },
+      "description": "Registered experimental custom names inside TREVORA's database."
+    },
+    "/expNames/{nameId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/DnsRecord" },
+      "description": "DNS records attached to an experimental TREVORA Name Network entry."
+    },
+    "/publicDomains/{domainId}": {
+      "schema": { "$ref": "#/entities/ManagedPublicDomain" },
+      "description": "Public internet domains tracked by authenticated owners."
+    },
+    "/publicDomains/{domainId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/DnsRecord" },
+      "description": "DNS record blueprints and verification targets for tracked public domains."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only operational audit trail readable by administrators."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "TREVORA DNS",
+  "description": "Domain management platform and experimental custom naming network by TREVORA AI with live DNS lookup, RDAP checking, A/AAAA/CNAME/MX/TXT record management, role-based administration, and developer API docs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

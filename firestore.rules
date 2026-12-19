@@ -1,0 +1,496 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'slawrance78@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidRole(role) {
+      return role in ['member', 'admin'];
+    }
+
+    function isValidExpStatus(status) {
+      return status in ['active', 'suspended', 'reserved'];
+    }
+
+    function isValidVerificationStatus(status) {
+      return status in ['unverified', 'verified', 'partial', 'mismatch'];
+    }
+
+    function isValidRecordType(recType) {
+      return recType in ['A', 'AAAA', 'CNAME', 'MX', 'TXT'];
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 160)
+        && isValidString(data.displayName, 1, 80)
+        && isValidString(data.photoURL, 0, 512)
+        && isValidRole(data.role)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'grantedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 160)
+        && isValidId(data.grantedBy)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidNamespace(data) {
+      return data.keys().hasAll([
+          'id', 'tld', 'label', 'description', 'enabled', 'maxLabelLength', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'tld', 'label', 'description', 'enabled', 'maxLabelLength', 'createdAt'
+        ])
+        && isValidString(data.id, 2, 24)
+        && data.id.matches('^[a-z]{2,24}$')
+        && isValidString(data.tld, 2, 24)
+        && data.tld.matches('^[a-z]{2,24}$')
+        && isValidString(data.label, 3, 25)
+        && isValidString(data.description, 0, 280)
+        && data.enabled is bool
+        && data.maxLabelLength is int
+        && data.maxLabelLength >= 8
+        && data.maxLabelLength <= 48
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExpName(data) {
+      return data.keys().hasAll([
+          'id', 'label', 'tld', 'fqdn', 'ownerId', 'ownerDisplay',
+          'status', 'description', 'recordCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'label', 'tld', 'fqdn', 'ownerId', 'ownerDisplay',
+          'status', 'description', 'recordCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidString(data.label, 2, 48)
+        && data.label.matches('^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$')
+        && isValidString(data.tld, 2, 24)
+        && data.tld.matches('^[a-z]{2,24}$')
+        && isValidString(data.fqdn, 5, 120)
+        && data.fqdn == (data.label + '.' + data.tld)
+        && data.id == (data.label + '__' + data.tld)
+        && isValidId(data.ownerId)
+        && isValidString(data.ownerDisplay, 1, 80)
+        && isValidExpStatus(data.status)
+        && isValidString(data.description, 0, 280)
+        && data.recordCount is int
+        && data.recordCount >= 0
+        && data.recordCount <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicDomain(data) {
+      return data.keys().hasAll([
+          'id', 'fqdn', 'ownerId', 'registrarNote', 'verificationStatus',
+          'lastCheckedAt', 'nameservers', 'recordCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'fqdn', 'ownerId', 'registrarNote', 'verificationStatus',
+          'lastCheckedAt', 'nameservers', 'recordCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidString(data.fqdn, 4, 120)
+        && data.fqdn.matches('^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$')
+        && isValidId(data.ownerId)
+        && isValidString(data.registrarNote, 0, 120)
+        && isValidVerificationStatus(data.verificationStatus)
+        && isValidString(data.lastCheckedAt, 0, 40)
+        && data.nameservers is list
+        && data.nameservers.size() <= 10
+        && (data.nameservers.size() == 0 || (data.nameservers[0] is string && data.nameservers[0].size() <= 120))
+        && data.recordCount is int
+        && data.recordCount >= 0
+        && data.recordCount <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDnsRecord(data) {
+      return data.keys().hasAll([
+          'id', 'type', 'name', 'value', 'ttl', 'priority',
+          'comment', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'name', 'value', 'ttl', 'priority',
+          'comment', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidRecordType(data.type)
+        && isValidString(data.name, 1, 63)
+        && isValidString(data.value, 1, 500)
+        && data.ttl is int
+        && data.ttl >= 60
+        && data.ttl <= 86400
+        && data.priority is int
+        && data.priority >= 0
+        && data.priority <= 65535
+        && isValidString(data.comment, 0, 160)
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'actorId', 'actorLabel', 'action', 'targetType',
+          'targetId', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'actorId', 'actorLabel', 'action', 'targetType',
+          'targetId', 'summary', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.actorId)
+        && isValidString(data.actorLabel, 1, 80)
+        && isValidString(data.action, 2, 64)
+        && data.targetType in ['expName', 'publicDomain', 'record', 'namespace', 'user']
+        && isValidId(data.targetId)
+        && isValidString(data.summary, 1, 240)
+        && data.createdAt is timestamp;
+    }
+
+    // Users collection (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && userId == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().role == 'member'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt']))
+          || (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Admins collection (admin-only control plane)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdminGrant(incoming())
+        && incoming().uid == adminId
+        && incoming().grantedBy == request.auth.uid
+        && incoming().grantedAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Experimental namespaces registry (non-PII reference data)
+    match /namespaces/{namespaceId} {
+      allow get: if isValidId(namespaceId);
+      allow list: if true;
+
+      allow create: if isValidId(namespaceId)
+        && isAdmin()
+        && isValidNamespace(incoming())
+        && incoming().id == namespaceId
+        && incoming().tld == namespaceId
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(namespaceId)
+        && isAdmin()
+        && isValidNamespace(incoming())
+        && incoming().id == existing().id
+        && incoming().tld == existing().tld
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'description', 'enabled', 'maxLabelLength']);
+
+      allow delete: if isValidId(namespaceId) && isAdmin();
+    }
+
+    // Experimental names inside TREVORA Name Network (zero PII)
+    match /expNames/{nameId} {
+      allow get: if isValidId(nameId);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isValidId(nameId)
+        && isVerifiedUser()
+        && isValidExpName(incoming())
+        && incoming().id == nameId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().recordCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().tld in ['trevora', 'tvr', 'netlab', 'localmesh']
+          || (
+            exists(/databases/$(database)/documents/namespaces/$(incoming().tld))
+            && get(/databases/$(database)/documents/namespaces/$(incoming().tld)).data.enabled == true
+          )
+        );
+
+      allow update: if isValidId(nameId)
+        && isVerifiedUser()
+        && isValidExpName(incoming())
+        && incoming().id == existing().id
+        && incoming().label == existing().label
+        && incoming().tld == existing().tld
+        && incoming().fqdn == existing().fqdn
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'description', 'recordCount', 'updatedAt']))
+          || (existing().ownerId == request.auth.uid
+            && existing().status == 'active'
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'ownerDisplay', 'recordCount', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(nameId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /records/{recordId} {
+        allow get: if isValidId(nameId)
+          && isValidId(recordId)
+          && isSignedIn()
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/expNames/$(nameId)).data.ownerId == request.auth.uid
+          );
+
+        allow list: if isValidId(nameId)
+          && isSignedIn()
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/expNames/$(nameId)).data.ownerId == request.auth.uid
+          );
+
+        allow create: if isValidId(nameId)
+          && isValidId(recordId)
+          && isVerifiedUser()
+          && isValidDnsRecord(incoming())
+          && incoming().id == recordId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/expNames/$(nameId))
+          && (
+            isAdmin()
+            || (
+              get(/databases/$(database)/documents/expNames/$(nameId)).data.ownerId == request.auth.uid
+              && get(/databases/$(database)/documents/expNames/$(nameId)).data.status == 'active'
+              && incoming().ownerId == request.auth.uid
+            )
+          );
+
+        allow update: if isValidId(nameId)
+          && isValidId(recordId)
+          && isVerifiedUser()
+          && isValidDnsRecord(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'name', 'value', 'ttl', 'priority', 'comment', 'updatedAt'
+          ])
+          && (
+            isAdmin()
+            || (
+              get(/databases/$(database)/documents/expNames/$(nameId)).data.ownerId == request.auth.uid
+              && get(/databases/$(database)/documents/expNames/$(nameId)).data.status == 'active'
+            )
+          );
+
+        allow delete: if isValidId(nameId)
+          && isValidId(recordId)
+          && isVerifiedUser()
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/expNames/$(nameId)).data.ownerId == request.auth.uid
+          );
+      }
+    }
+
+    // Tracked public domains owned by users (blueprint + live DNS verification status)
+    match /publicDomains/{domainId} {
+      allow get: if isValidId(domainId) && isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isValidId(domainId)
+        && isVerifiedUser()
+        && isValidPublicDomain(incoming())
+        && incoming().id == domainId
+        && incoming().ownerId == request.auth.uid
+        && incoming().verificationStatus == 'unverified'
+        && incoming().recordCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(domainId)
+        && isVerifiedUser()
+        && isValidPublicDomain(incoming())
+        && incoming().id == existing().id
+        && incoming().fqdn == existing().fqdn
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'registrarNote', 'verificationStatus', 'lastCheckedAt', 'nameservers', 'recordCount', 'updatedAt'
+            ]))
+          || (existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'registrarNote', 'verificationStatus', 'lastCheckedAt', 'nameservers', 'recordCount', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isValidId(domainId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /records/{recordId} {
+        allow get: if isValidId(domainId)
+          && isValidId(recordId)
+          && isSignedIn()
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/publicDomains/$(domainId)).data.ownerId == request.auth.uid
+          );
+
+        allow list: if isValidId(domainId)
+          && isSignedIn()
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/publicDomains/$(domainId)).data.ownerId == request.auth.uid
+          );
+
+        allow create: if isValidId(domainId)
+          && isValidId(recordId)
+          && isVerifiedUser()
+          && isValidDnsRecord(incoming())
+          && incoming().id == recordId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/publicDomains/$(domainId))
+          && (
+            isAdmin()
+            || (
+              get(/databases/$(database)/documents/publicDomains/$(domainId)).data.ownerId == request.auth.uid
+              && incoming().ownerId == request.auth.uid
+            )
+          );
+
+        allow update: if isValidId(domainId)
+          && isValidId(recordId)
+          && isVerifiedUser()
+          && isValidDnsRecord(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'name', 'value', 'ttl', 'priority', 'comment', 'updatedAt'
+          ])
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/publicDomains/$(domainId)).data.ownerId == request.auth.uid
+          );
+
+        allow delete: if isValidId(domainId)
+          && isValidId(recordId)
+          && isVerifiedUser()
+          && (
+            isAdmin()
+            || get(/databases/$(database)/documents/publicDomains/$(domainId)).data.ownerId == request.auth.uid
+          );
+      }
+    }
+
+    // Immutable append-only audit trail
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().actorId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}
